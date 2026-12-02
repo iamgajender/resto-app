@@ -15,8 +15,11 @@ pipeline {
         ORDERS_PORT = '5004'
         KITCHEN_PORT = '5005'
 
-        DEPLOY_HOST = '192.168.1.62'
+        DEPLOY_HOST = '192.168.217.129'
         DEPLOY_USER = 'root'
+
+        // Replace with your notification email address
+        EMAIL_TO = 'gajender0707@gmail.com'
     }
 
     stages {
@@ -103,6 +106,37 @@ pipeline {
                 '''
             }
         }
+
+        // MANUAL APPROVAL BEFORE PRODUCTION
+
+        stage('Production Deployment Approval') {
+            steps {
+                script {
+                    timeout(time: 30, unit: 'MINUTES') {
+
+                        def approval = input(
+                            message: """
+                            Production Deployment Approval
+
+                            Application: Resto App
+                            Environment: Production
+                            Build Number: ${BUILD_NUMBER}
+                            Image Tag: ${IMAGE_TAG}
+                            Server: ${DEPLOY_HOST}
+
+                            Do you want to deploy this build?
+                            """,
+                            ok: 'Approve Deployment',
+                            submitterParameter: 'APPROVED_BY'
+                        )
+
+                        echo "Deployment approved by: ${approval}"
+                    }
+                }
+            }
+        }
+
+        // PRODUCTION DEPLOYMENT
 
         stage('Deploy to Production') {
             steps {
@@ -242,6 +276,41 @@ REMOTE
 
         failure {
             echo "PIPELINE FAILED"
+
+            script {
+                try {
+                    emailext(
+                        to: "${EMAIL_TO}",
+                        subject: "FAILED: ${JOB_NAME} - Build #${BUILD_NUMBER}",
+                        body: """
+Hello,
+
+The Jenkins pipeline has FAILED.
+
+Job Name: ${JOB_NAME}
+Build Number: ${BUILD_NUMBER}
+Build Status: ${currentBuild.currentResult}
+Image Tag: ${IMAGE_TAG}
+Production Server: ${DEPLOY_HOST}
+
+Please investigate the failure.
+
+Build URL:
+${BUILD_URL}
+
+Regards,
+Jenkins CI/CD
+                        """,
+                        attachLog: true
+                    )
+                } catch (Exception e) {
+                    echo "Email notification failed: ${e.message}"
+                }
+            }
+        }
+
+        aborted {
+            echo "PIPELINE ABORTED - Production deployment was not completed."
         }
 
         always {
