@@ -1,1 +1,4 @@
 new dev server 192.168.217.130 and jk server 192.168.217.128
+
+
+note: always add the public key in the worker node / passwordless server and keep the private key in the jk credentials
