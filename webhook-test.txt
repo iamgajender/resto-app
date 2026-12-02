@@ -1,1 +1,1 @@
-new dev server 192.168.217.130
+new dev server 192.168.217.130 and jk server 192.168.217.128
